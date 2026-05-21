@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mario 3D Adventure</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #000; overflow: hidden; font-family: 'Press Start 2P', monospace; }
+  #gameCanvas { display: block; width: 100vw; height: 100vh; }
+
+  /* UI Overlay */
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: 12px 20px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 100;
+  }
+  .hud-box {
+    background: rgba(0,0,0,0.6);
+    border: 2px solid #ff0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    color: #fff;
+    font-size: 11px;
+    text-shadow: 1px 1px 0 #000;
+    min-width: 120px;
+  }
+  .hud-label { color: #ff0; font-size: 9px; margin-bottom: 3px; }
+  .hud-value { font-size: 14px; color: #fff; }
+  .lives-hearts { font-size: 16px; }
+
+  #minimap {
+    position: fixed; bottom: 16px; right: 16px;
+    width: 120px; height: 80px;
+    background: rgba(0,0,0,0.7);
+    border: 2px solid #0af;
+    border-radius: 6px;
+    overflow: hidden;
+    z-index: 100;
+  }
+  #minimapCanvas { width: 100%; height: 100%; }
+
+  #message-overlay {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.85);
+    z-index: 200;
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+  }
+  #message-overlay h1 {
+    font-size: clamp(24px,5vw,48px);
+    color: #ff0;
+    text-shadow: 3px 3px 0 #f00;
+    margin-bottom: 20px;
+  }
+  #message-overlay h2 {
+    font-size: clamp(16px,3vw,28px);
+    color: #0f0;
+    text-shadow: 2px 2px 0 #060;
+    margin-bottom: 30px;
+  }
+  .menu-btn {
+    background: linear-gradient(#f80, #c50);
+    border: 3px solid #ff0;
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 12px 28px;
+    margin: 8px;
+    cursor: pointer;
+    border-radius: 8px;
+    text-shadow: 1px 1px 0 #000;
+    transition: transform 0.1s, filter 0.1s;
+    min-width: 200px;
+  }
+  .menu-btn:hover { transform: scale(1.05); filter: brightness(1.2); }
+  .menu-btn:active { transform: scale(0.97); }
+  .menu-btn.secondary {
+    background: linear-gradient(#06a, #048);
+    border-color: #0cf;
+  }
+  .menu-btn.danger {
+    background: linear-gradient(#a00, #600);
+    border-color: #f66;
+  }
+
+  #username-input {
+    background: rgba(255,255,255,0.1);
+    border: 2px solid #ff0;
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    text-align: center;
+    width: 280px;
+    margin-bottom: 20px;
+    outline: none;
+  }
+  #username-input:focus { border-color: #0cf; box-shadow: 0 0 10px #0cf4; }
+
+  #notification {
+    position: fixed; top: 80px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.9);
+    border: 2px solid #0f0;
+    color: #0f0;
+    font-size: 11px;
+    padding: 10px 20px;
+    border-radius: 20px;
+    z-index: 300;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  #controls-hint {
+    position: fixed; bottom: 16px; left: 16px;
+    background: rgba(0,0,0,0.6);
+    border: 1px solid #555;
+    color: #aaa;
+    font-size: 9px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    line-height: 1.6;
+    z-index: 100;
+    pointer-events: none;
+  }
+
+  #save-indicator {
+    position: fixed; top: 80px; right: 16px;
+    color: #0f0; font-size: 10px;
+    opacity: 0; transition: opacity 0.5s;
+    z-index: 100; pointer-events: none;
+    background: rgba(0,0,0,0.7);
+    padding: 6px 12px; border-radius: 4px;
+    border: 1px solid #0f0;
+  }
+
+  .leaderboard-table {
+    border-collapse: collapse;
+    font-size: 10px;
+    margin-top: 10px;
+    min-width: 300px;
+  }
+  .leaderboard-table th {
+    color: #ff0; padding: 6px 12px;
+    border-bottom: 1px solid #ff0;
+    text-align: left;
+  }
+  .leaderboard-table td {
+    color: #fff; padding: 5px 12px;
+    border-bottom: 1px solid #333;
+  }
+  .leaderboard-table tr:first-child td { color: #ffd700; }
+  .leaderboard-table tr:nth-child(2) td { color: #c0c0c0; }
+  .leaderboard-table tr:nth-child(3) td { color: #cd7f32; }
+
+  .stats-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 10px; margin: 15px 0;
+    font-size: 10px;
+  }
+  .stat-item { background: rgba(255,255,0,0.1); padding: 8px 12px; border-radius: 6px; }
+  .stat-item span { color: #ff0; display: block; font-size: 9px; margin-bottom: 3px; }
+  .stat-item strong { color: #fff; font-size: 14px; }
+
+  #level-complete {
+    position: fixed; inset: 0;
+    display: none;
+    flex-direction: column;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,100,0.85);
+    z-index: 200;
+    color: #fff;
+  }
+  .hidden { display: none !important; }
+  .star-anim { font-size: 40px; animation: spin 1s linear infinite; }
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+
+  #jump-btn {
+    display: none;
+    position: fixed; bottom: 60px; right: 30px;
+    width: 70px; height: 70px;
+    background: rgba(255,100,0,0.8);
+    border: 3px solid #ff0;
+    border-radius: 50%;
+    color: #fff; font-size: 10px;
+    font-family: inherit;
+    cursor: pointer; z-index: 150;
+    align-items: center; justify-content: center;
+  }
+
+  @media (pointer: coarse) {
+    #jump-btn { display: flex; }
+    #controls-hint { display: none; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-box">
+    <div class="hud-label">SCORE</div>
+    <div class="hud-value" id="hud-score">000000</div>
+  </div>
+  <div class="hud-box" style="text-align:center">
+    <div class="hud-label">LIVES</div>
+    <div class="lives-hearts" id="hud-lives">❤️❤️❤️</div>
+  </div>
+  <div class="hud-box" style="text-align:center">
+    <div class="hud-label">COINS</div>
+    <div class="hud-value" id="hud-coins">🪙 000</div>
+  </div>
+  <div class="hud-box" style="text-align:right">
+    <div class="hud-label">LEVEL</div>
+    <div class="hud-value" id="hud-level">1-1</div>
+    <div style="font-size:9px;color:#aaa;margin-top:4px" id="hud-time">⏱ 000</div>
+  </div>
+</div>
+
+<!-- Controls Hint -->
+<div id="controls-hint" class="hidden">
+  WASD / Arrows: Move<br>
+  SPACE: Jump<br>
+  SHIFT: Sprint<br>
+  S + SPACE: Save Game<br>
+  ESC: Pause
+</div>
+
+<!-- Minimap -->
+<div id="minimap" class="hidden">
+  <canvas id="minimapCanvas" width="120" height="80"></canvas>
+</div>
+
+<!-- Save Indicator -->
+<div id="save-indicator">💾 Saved!</div>
+
+<!-- Notification -->
+<div id="notification"></div>
+
+<!-- Jump button for touch -->
+<button id="jump-btn">JUMP</button>
+
+<!-- Overlays -->
+<div id="message-overlay">
+  <!-- LOGIN SCREEN -->
+  <div id="screen-login">
+    <h1>🍄 MARIO 3D</h1>
+    <h2>ADVENTURE</h2>
+    <p style="color:#aaa;font-size:10px;margin-bottom:25px">Enter your name to play!</p>
+    <input type="text" id="username-input" placeholder="YOUR NAME" maxlength="20" autocomplete="off">
+    <br>
+    <button class="menu-btn" onclick="handleLogin()">▶ START GAME</button>
+    <button class="menu-btn secondary" onclick="showLeaderboard()">🏆 LEADERBOARD</button>
+  </div>
+
+  <!-- MAIN MENU -->
+  <div id="screen-menu" class="hidden">
+    <h1>🍄 MARIO 3D</h1>
+    <div id="menu-welcome" style="color:#aaa;font-size:10px;margin-bottom:20px"></div>
+    <div id="menu-stats" class="stats-grid hidden"></div>
+    <button class="menu-btn" onclick="startNewGame()">▶ NEW GAME</button>
+    <button class="menu-btn secondary" id="btn-continue" onclick="continueGame()" style="display:none">⏩ CONTINUE</button>
+    <button class="menu-btn secondary" onclick="showLeaderboard()">🏆 LEADERBOARD</button>
+    <button class="menu-btn danger" id="btn-logout" onclick="logout()">🚪 LOGOUT</button>
+  </div>
+
+  <!-- LEADERBOARD -->
+  <div id="screen-leaderboard" class="hidden">
+    <h1>🏆 HALL OF FAME</h1>
+    <div id="leaderboard-content"></div>
+    <br>
+    <button class="menu-btn secondary" onclick="showMenu()">◀ BACK</button>
+  </div>
+
+  <!-- PAUSE MENU -->
+  <div id="screen-pause" class="hidden">
+    <h1>⏸ PAUSED</h1>
+    <button class="menu-btn" onclick="resumeGame()">▶ RESUME</button>
+    <button class="menu-btn secondary" onclick="saveGame()">💾 SAVE GAME</button>
+    <button class="menu-btn secondary" onclick="showLeaderboard()">🏆 LEADERBOARD</button>
+    <button class="menu-btn danger" onclick="quitToMenu()">🚪 QUIT TO MENU</button>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="screen-gameover" class="hidden">
+    <h1 style="color:#f44">💀 GAME OVER</h1>
+    <div id="gameover-stats" style="color:#aaa;font-size:10px;margin-bottom:20px"></div>
+    <button class="menu-btn" onclick="startNewGame()">🔄 TRY AGAIN</button>
+    <button class="menu-btn secondary" onclick="showMenu()">🏠 MAIN MENU</button>
+  </div>
+
+  <!-- LEVEL COMPLETE -->
+  <div id="screen-levelcomplete" class="hidden">
+    <div class="star-anim">⭐</div>
+    <h1 style="color:#ff0">LEVEL CLEAR!</h1>
+    <div id="levelcomplete-stats" style="color:#aaa;font-size:10px;margin:20px 0"></div>
+    <button class="menu-btn" onclick="nextLevel()">▶ NEXT LEVEL</button>
+    <button class="menu-btn secondary" onclick="saveGame()">💾 SAVE & CONTINUE</button>
+  </div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ========== GAME STATE ==========
+const State = {
+  LOADING: 'loading', LOGIN: 'login', MENU: 'menu',
+  PLAYING: 'playing', PAUSED: 'paused', GAMEOVER: 'gameover',
+  LEVELCOMPLETE: 'levelcomplete'
+};
+
+let gameState = State.LOGIN;
+let player = null; // player data from server
+let gameData = {
+  score: 0, coins: 0, lives: 3, level: 1,
+  enemiesDefeated: 0, startTime: 0, isSuperMario: false,
+  checkpoint: 0
+};
+
+// ========== THREE.JS SETUP ==========
+const canvas = document.getElementById('gameCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 30, 120);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 200);
+
+// ========== LIGHTING ==========
+const sunLight = new THREE.DirectionalLight(0xfff5e0, 1.4);
+sunLight.position.set(20, 50, 20);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.width = 2048;
+sunLight.shadow.mapSize.height = 2048;
+sunLight.shadow.camera.near = 0.5;
+sunLight.shadow.camera.far = 200;
+sunLight.shadow.camera.left = -60;
+sunLight.shadow.camera.right = 60;
+sunLight.shadow.camera.top = 60;
+sunLight.shadow.camera.bottom = -60;
+scene.add(sunLight);
+scene.add(new THREE.AmbientLight(0x404080, 0.6));
+const hemiLight = new THREE.HemisphereLight(0x87ceeb, 0x556b2f, 0.4);
+scene.add(hemiLight);
+
+// ========== MATERIALS ==========
+const MAT = {
+  grass: new THREE.MeshLambertMaterial({ color: 0x5a8a2f }),
+  dirt: new THREE.MeshLambertMaterial({ color: 0x8b4513 }),
+  brick: new THREE.MeshLambertMaterial({ color: 0xcc6600 }),
+  question: new THREE.MeshLambertMaterial({ color: 0xffcc00 }),
+  questionUsed: new THREE.MeshLambertMaterial({ color: 0x999977 }),
+  mario: new THREE.MeshLambertMaterial({ color: 0xff3300 }),
+  marioBlue: new THREE.MeshLambertMaterial({ color: 0x3344aa }),
+  marioBrown: new THREE.MeshLambertMaterial({ color: 0x8b5e3c }),
+  marioSkin: new THREE.MeshLambertMaterial({ color: 0xffd8a8 }),
+  goomba: new THREE.MeshLambertMaterial({ color: 0x8b4513 }),
+  goombaFace: new THREE.MeshLambertMaterial({ color: 0xdaa520 }),
+  coin: new THREE.MeshLambertMaterial({ color: 0xffd700 }),
+  pipe: new THREE.MeshLambertMaterial({ color: 0x228b22 }),
+  pipeDark: new THREE.MeshLambertMaterial({ color: 0x1a6918 }),
+  flag: new THREE.MeshLambertMaterial({ color: 0xff0000 }),
+  flagPole: new THREE.MeshLambertMaterial({ color: 0xcccccc }),
+  cloud: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+  mushroom: new THREE.MeshLambertMaterial({ color: 0xff4444 }),
+  mushroomSpot: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+  star: new THREE.MeshLambertMaterial({ color: 0xffff00 }),
+  checkpoint: new THREE.MeshLambertMaterial({ color: 0x00ff88 }),
+  checkpointUsed: new THREE.MeshLambertMaterial({ color: 0xffaa00 }),
+  ground: new THREE.MeshLambertMaterial({ color: 0x4a7a1e }),
+  water: new THREE.MeshLambertMaterial({ color: 0x0066cc, transparent: true, opacity: 0.7 }),
+  platform: new THREE.MeshLambertMaterial({ color: 0x9966aa }),
+  sky: new THREE.MeshLambertMaterial({ color: 0x4488dd }),
+  castle: new THREE.MeshLambertMaterial({ color: 0xaaaaaa }),
+};
+
+// ========== GAME OBJECTS ==========
+let mario = null;
+let marioBody = null;
+const platforms = [];
+const coins = [];
+const enemies = [];
+const powerups = [];
+const checkpoints = [];
+const movingPlatforms = [];
+const particles = [];
+
+// ========== MARIO PHYSICS ==========
+const physics = {
+  vx: 0, vy: 0, vz: 0,
+  onGround: false,
+  speed: 0.12,
+  sprintSpeed: 0.22,
+  jumpForce: 0.32,
+  gravity: -0.018,
+  maxFallSpeed: -0.7,
+  coyoteTime: 0,
+  jumpBuffer: 0
+};
+
+// ========== INPUT ==========
+const keys = {};
+let touchJump = false;
+
+document.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (gameState === State.PLAYING) {
+    if (e.code === 'Escape') pauseGame();
+    if (e.code === 'KeyS' && keys['Space']) { e.preventDefault(); saveGame(); }
+  }
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    physics.jumpBuffer = 12;
+    e.preventDefault();
+  }
+});
+document.addEventListener('keyup', e => { keys[e.code] = false; });
+document.getElementById('jump-btn').addEventListener('touchstart', e => {
+  e.preventDefault(); touchJump = true; physics.jumpBuffer = 12;
+});
+document.getElementById('jump-btn').addEventListener('touchend', e => {
+  e.preventDefault(); touchJump = false;
+});
+
+// ========== CAMERA ==========
+let cameraAngleH = 0;
+let cameraAngleV = 0.3;
+let cameraDist = 12;
+let lastMouseX = 0, lastMouseY = 0;
+let isDragging = false;
+
+canvas.addEventListener('mousedown', e => { isDragging = true; lastMouseX = e.clientX; lastMouseY = e.clientY; });
+canvas.addEventListener('mouseup', () => { isDragging = false; });
+canvas.addEventListener('mousemove', e => {
+  if (!isDragging) return;
+  cameraAngleH += (e.clientX - lastMouseX) * 0.008;
+  cameraAngleV = Math.max(-0.1, Math.min(1.0, cameraAngleV + (e.clientY - lastMouseY) * 0.008));
+  lastMouseX = e.clientX; lastMouseY = e.clientY;
+});
+canvas.addEventListener('wheel', e => {
+  cameraDist = Math.max(6, Math.min(20, cameraDist + e.deltaY * 0.02));
+});
+
+// ========== RESIZE ==========
+window.addEventListener('resize', () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// ========== BUILD MARIO CHARACTER ==========
+function buildMario() {
+  const group = new THREE.Group();
+
+  // Body (torso)
+  const bodyGeo = new THREE.BoxGeometry(0.8, 0.9, 0.6);
+  const body = new THREE.Mesh(bodyGeo, MAT.marioBlue);
+  body.position.y = 0.45;
+  body.castShadow = true;
+  group.add(body);
+  marioBody = body;
+
+  // Head
+  const headGeo = new THREE.BoxGeometry(0.8, 0.8, 0.7);
+  const head = new THREE.Mesh(headGeo, MAT.marioSkin);
+  head.position.y = 1.3;
+  head.castShadow = true;
+  group.add(head);
+
+  // Hat
+  const hatBrimGeo = new THREE.BoxGeometry(1.0, 0.12, 0.9);
+  const hatBrim = new THREE.Mesh(hatBrimGeo, MAT.mario);
+  hatBrim.position.y = 1.75;
+  group.add(hatBrim);
+  const hatTopGeo = new THREE.BoxGeometry(0.75, 0.35, 0.7);
+  const hatTop = new THREE.Mesh(hatTopGeo, MAT.mario);
+  hatTop.position.y = 2.0;
+  group.add(hatTop);
+
+  // Overalls straps
+  const strapGeo = new THREE.BoxGeometry(0.2, 0.4, 0.05);
+  const ls = new THREE.Mesh(strapGeo, MAT.marioBlue);
+  ls.position.set(-0.2, 0.9, 0.32); group.add(ls);
+  const rs = new THREE.Mesh(strapGeo, MAT.marioBlue);
+  rs.position.set(0.2, 0.9, 0.32); group.add(rs);
+
+  // Legs
+  const legGeo = new THREE.BoxGeometry(0.32, 0.5, 0.4);
+  const ll = new THREE.Mesh(legGeo, MAT.marioBrown);
+  ll.position.set(-0.22, -0.15, 0); group.add(ll);
+  const rl = new THREE.Mesh(legGeo, MAT.marioBrown);
+  rl.position.set(0.22, -0.15, 0); group.add(rl);
+
+  // Arms
+  const armGeo = new THREE.BoxGeometry(0.25, 0.55, 0.3);
+  const la = new THREE.Mesh(armGeo, MAT.mario);
+  la.position.set(-0.55, 0.45, 0); group.add(la);
+  const ra = new THREE.Mesh(armGeo, MAT.mario);
+  ra.position.set(0.55, 0.45, 0); group.add(ra);
+
+  // Shoes
+  const shoeGeo = new THREE.BoxGeometry(0.35, 0.2, 0.5);
+  const lsh = new THREE.Mesh(shoeGeo, new THREE.MeshLambertMaterial({ color: 0x4a2000 }));
+  lsh.position.set(-0.22, -0.45, 0.05); group.add(lsh);
+  const rsh = new THREE.Mesh(shoeGeo, new THREE.MeshLambertMaterial({ color: 0x4a2000 }));
+  rsh.position.set(0.22, -0.45, 0.05); group.add(rsh);
+
+  // Eyes
+  const eyeGeo = new THREE.BoxGeometry(0.16, 0.14, 0.05);
+  const eyeMat = new THREE.MeshLambertMaterial({ color: 0x000000 });
+  const le = new THREE.Mesh(eyeGeo, eyeMat);
+  le.position.set(-0.18, 1.32, 0.36); group.add(le);
+  const re = new THREE.Mesh(eyeGeo, eyeMat);
+  re.position.set(0.18, 1.32, 0.36); group.add(re);
+
+  // Nose
+  const noseGeo = new THREE.BoxGeometry(0.18, 0.12, 0.1);
+  const nose = new THREE.Mesh(noseGeo, new THREE.MeshLambertMaterial({ color: 0xd4885c }));
+  nose.position.set(0, 1.2, 0.36); group.add(nose);
+
+  // Mustache
+  const moustacheGeo = new THREE.BoxGeometry(0.5, 0.1, 0.05);
+  const moustache = new THREE.Mesh(moustacheGeo, new THREE.MeshLambertMaterial({ color: 0x3b1f00 }));
+  moustache.position.set(0, 1.1, 0.38); group.add(moustache);
+
+  group.position.set(0, 0.55, 0);
+  return group;
+}
+
+// ========== BUILD GOOMBA ==========
+function buildGoomba(x, y, z) {
+  const group = new THREE.Group();
+
+  const bodyGeo = new THREE.SphereGeometry(0.5, 8, 6);
+  const body = new THREE.Mesh(bodyGeo, MAT.goomba);
+  body.castShadow = true;
+  group.add(body);
+
+  const headGeo = new THREE.SphereGeometry(0.55, 8, 6);
+  const head = new THREE.Mesh(headGeo, MAT.goomba);
+  head.position.y = 0.75;
+  head.castShadow = true;
+  group.add(head);
+
+  const faceGeo = new THREE.BoxGeometry(0.9, 0.5, 0.1);
+  const face = new THREE.Mesh(faceGeo, MAT.goombaFace);
+  face.position.set(0, 0.8, 0.5);
+  group.add(face);
+
+  // Eyes
+  const eyeGeo = new THREE.BoxGeometry(0.2, 0.2, 0.1);
+  const eyeMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const le = new THREE.Mesh(eyeGeo, eyeMat);
+  le.position.set(-0.22, 0.92, 0.5); group.add(le);
+  const re = new THREE.Mesh(eyeGeo, eyeMat);
+  re.position.set(0.22, 0.92, 0.5); group.add(re);
+
+  // Pupils
+  const pupilGeo = new THREE.BoxGeometry(0.1, 0.1, 0.05);
+  const pupilMat = new THREE.MeshLambertMaterial({ color: 0x000000 });
+  const lp = new THREE.Mesh(pupilGeo, pupilMat);
+  lp.position.set(-0.24, 0.9, 0.56); group.add(lp);
+  const rp = new THREE.Mesh(pupilGeo, pupilMat);
+  rp.position.set(0.22, 0.9, 0.56); group.add(rp);
+
+  // Feet
+  const footGeo = new THREE.BoxGeometry(0.4, 0.2, 0.5);
+  const footMat = new THREE.MeshLambertMaterial({ color: 0x5a3000 });
+  const lf = new THREE.Mesh(footGeo, footMat);
+  lf.position.set(-0.25, -0.5, 0); group.add(lf);
+  const rf = new THREE.Mesh(footGeo, footMat);
+  rf.position.set(0.25, -0.5, 0); group.add(rf);
+
+  group.position.set(x, y + 0.5, z);
+  group.userData = {
+    type: 'goomba', alive: true,
+    vx: (Math.random() - 0.5) * 0.06,
+    vz: 0, dir: 1,
+    startX: x, rangeX: 4 + Math.random() * 4,
+    patrolTimer: 0
+  };
+  scene.add(group);
+  enemies.push(group);
+  return group;
+}
+
+// ========== BUILD COIN ==========
+function buildCoin(x, y, z) {
+  const geo = new THREE.CylinderGeometry(0.28, 0.28, 0.12, 8);
+  const mesh = new THREE.Mesh(geo, MAT.coin);
+  mesh.castShadow = true;
+  mesh.position.set(x, y, z);
+  mesh.userData = { type: 'coin', collected: false, bobOffset: Math.random() * Math.PI * 2 };
+  scene.add(mesh);
+  coins.push(mesh);
+  return mesh;
+}
+
+// ========== BUILD PLATFORM / BLOCK ==========
+function buildPlatform(x, y, z, w, h, d, mat, type = 'solid') {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(x, y, z);
+  mesh.receiveShadow = true;
+  mesh.castShadow = true;
+  mesh.userData = { type, w, h, d };
+  scene.add(mesh);
+  platforms.push(mesh);
+  return mesh;
+}
+
+// ========== BUILD PIPE ==========
+function buildPipe(x, y, z) {
+  const pipeGeo = new THREE.CylinderGeometry(0.8, 0.8, 2.5, 12);
+  const pipe = new THREE.Mesh(pipeGeo, MAT.pipe);
+  pipe.position.set(x, y + 1.25, z);
+  pipe.castShadow = true;
+  scene.add(pipe);
+  platforms.push(new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 2.5, 1.8),
+    MAT.pipe
+  ));
+
+  const topGeo = new THREE.CylinderGeometry(1.0, 1.0, 0.4, 12);
+  const top = new THREE.Mesh(topGeo, MAT.pipeDark);
+  top.position.set(x, y + 2.7, z);
+  top.castShadow = true;
+  scene.add(top);
+
+  // Collision box
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.5, 2.0),
+    new THREE.MeshLambertMaterial({ visible: false }));
+  box.position.set(x, y + 1.25, z);
+  box.userData = { type: 'pipe', w: 2.0, h: 2.5, d: 2.0 };
+  scene.add(box);
+  platforms.push(box);
+}
+
+// ========== BUILD MUSHROOM POWERUP ==========
+function buildMushroom(x, y, z) {
+  const group = new THREE.Group();
+  const stemGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.5, 8);
+  const stem = new THREE.Mesh(stemGeo, MAT.mushroomSpot);
+  stem.position.y = 0.25; group.add(stem);
+  const capGeo = new THREE.SphereGeometry(0.45, 8, 6);
+  const cap = new THREE.Mesh(capGeo, MAT.mushroom);
+  cap.position.y = 0.65; group.add(cap);
+  // Spots
+  for (let i = 0; i < 3; i++) {
+    const spotGeo = new THREE.SphereGeometry(0.08, 6, 4);
+    const spot = new THREE.Mesh(spotGeo, MAT.mushroomSpot);
+    spot.position.set(
+      (i - 1) * 0.25, 0.75 + (i === 1 ? 0.1 : 0),
+      i === 1 ? 0.4 : 0.3
+    );
+    group.add(spot);
+  }
+  group.position.set(x, y, z);
+  group.userData = { type: 'mushroom', collected: false };
+  scene.add(group);
+  powerups.push(group);
+  return group;
+}
+
+// ========== BUILD CLOUD ==========
+function buildCloud(x, y, z) {
+  const group = new THREE.Group();
+  const puffs = [
+    [0, 0, 0, 0.8], [-0.9, -0.2, 0, 0.6], [0.9, -0.2, 0, 0.6], [0, 0.5, 0, 0.6]
+  ];
+  puffs.forEach(([px, py, pz, r]) => {
+    const geo = new THREE.SphereGeometry(r, 8, 6);
+    const mesh = new THREE.Mesh(geo, MAT.cloud);
+    mesh.position.set(px, py, pz);
+    group.add(mesh);
+  });
+  group.position.set(x, y, z);
+  group.userData = { driftSpeed: 0.005 + Math.random() * 0.005, startX: x };
+  scene.add(group);
+  return group;
+}
+
+// ========== BUILD FLAG ==========
+function buildFlag(x, y, z) {
+  const poleGeo = new THREE.CylinderGeometry(0.08, 0.08, 12, 8);
+  const pole = new THREE.Mesh(poleGeo, MAT.flagPole);
+  pole.position.set(x, y + 6, z);
+  scene.add(pole);
+
+  const flagGeo = new THREE.BoxGeometry(2, 1.2, 0.1);
+  const flag = new THREE.Mesh(flagGeo, MAT.flag);
+  flag.position.set(x + 1, y + 11.5, z);
+  flag.userData = { type: 'flag', pole: pole };
+  scene.add(flag);
+
+  platforms.push({ position: pole.position.clone(), userData: { type: 'flag-goal', w: 1, h: 12, d: 1 } });
+  return { pole, flag };
+}
+
+// ========== BUILD CHECKPOINT ==========
+function buildCheckpoint(x, y, z, index) {
+  const geo = new THREE.BoxGeometry(0.3, 3, 0.3);
+  const mesh = new THREE.Mesh(geo, MAT.checkpoint);
+  mesh.position.set(x, y + 1.5, z);
+  mesh.userData = { type: 'checkpoint', index, activated: false };
+  scene.add(mesh);
+  checkpoints.push(mesh);
+
+  const flagGeo = new THREE.BoxGeometry(1.2, 0.8, 0.1);
+  const flag = new THREE.Mesh(flagGeo, MAT.checkpoint);
+  flag.position.set(x + 0.6, y + 3.2, z);
+  scene.add(flag);
+  return mesh;
+}
+
+// ========== BUILD QUESTION BLOCK ==========
+function buildQuestionBlock(x, y, z, content = 'coin') {
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const mesh = new THREE.Mesh(geo, MAT.question);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.userData = { type: 'question', content, used: false, w: 1, h: 1, d: 1 };
+  scene.add(mesh);
+  platforms.push(mesh);
+
+  // Question mark symbol (simple cross)
+  const qGeo = new THREE.BoxGeometry(0.2, 0.6, 0.1);
+  const qMesh = new THREE.Mesh(qGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  qMesh.position.set(x, y, z + 0.52);
+  scene.add(qMesh);
+  const q2Geo = new THREE.BoxGeometry(0.45, 0.2, 0.1);
+  const q2 = new THREE.Mesh(q2Geo, new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  q2.position.set(x, y + 0.1, z + 0.52);
+  scene.add(q2);
+
+  return mesh;
+}
+
+// ========== LEVEL DESIGNS ==========
+const levelData = [
+  // Level 1 - Classic plains
+  {
+    name: "World 1-1",
+    skyColor: 0x87ceeb,
+    groundColor: 0x5a8a2f,
+    platforms: [
+      // Ground
+      { x: 0, y: -0.5, z: 0, w: 80, h: 1, d: 8, mat: 'grass' },
+      // Floating platforms
+      { x: 10, y: 3, z: 0, w: 3, h: 1, d: 3, mat: 'brick' },
+      { x: 16, y: 4, z: 0, w: 3, h: 1, d: 3, mat: 'brick' },
+      { x: 22, y: 5, z: 0, w: 3, h: 1, d: 3, mat: 'brick' },
+      { x: 28, y: 3, z: 0, w: 4, h: 1, d: 3, mat: 'brick' },
+      { x: 36, y: 4, z: 0, w: 5, h: 1, d: 3, mat: 'grass' },
+      { x: 44, y: 2, z: 0, w: 4, h: 1, d: 3, mat: 'brick' },
+      { x: 52, y: 5, z: 0, w: 6, h: 1, d: 3, mat: 'grass' },
+      { x: 60, y: 3, z: 0, w: 3, h: 1, d: 3, mat: 'brick' },
+      // Stairs to end
+      { x: 68, y: 0.5, z: 0, w: 2, h: 1, d: 8, mat: 'grass' },
+      { x: 70, y: 1.5, z: 0, w: 2, h: 1, d: 8, mat: 'grass' },
+      { x: 72, y: 2.5, z: 0, w: 2, h: 1, d: 8, mat: 'grass' },
+      { x: 74, y: 3.5, z: 0, w: 2, h: 1, d: 8, mat: 'grass' },
+    ],
+    questions: [
+      { x: 8, y: 3.5, z: 0, content: 'mushroom' },
+      { x: 20, y: 5.5, z: 0, content: 'coin' },
+      { x: 30, y: 5.5, z: 0, content: 'coin' },
+      { x: 46, y: 4.5, z: 0, content: 'mushroom' },
+      { x: 54, y: 7.5, z: 0, content: 'coin' },
+    ],
+    coins: [
+      // Ground level coins
+      ...Array.from({length:6}, (_,i) => ({ x: 4+i*1.5, y: 1.5, z: 0 })),
+      { x: 10, y: 4.5, z: 0 }, { x: 11, y: 4.5, z: 0 },
+      { x: 16, y: 5.5, z: 0 }, { x: 17, y: 5.5, z: 0 },
+      { x: 28, y: 4.5, z: 0 }, { x: 29, y: 4.5, z: 0 }, { x: 30, y: 4.5, z: 0 },
+      { x: 36, y: 5.5, z: 0 }, { x: 37, y: 5.5, z: 0 }, { x: 38, y: 5.5, z: 0 },
+      ...Array.from({length:5}, (_,i) => ({ x: 52+i, y: 6.5, z: 0 })),
+    ],
+    enemies: [
+      { x: 12, y: 0, z: 0 }, { x: 18, y: 0, z: 0 },
+      { x: 25, y: 0, z: 0 }, { x: 32, y: 0, z: 0 },
+      { x: 40, y: 0, z: 0 }, { x: 48, y: 0, z: 0 },
+      { x: 56, y: 0, z: 0 }, { x: 62, y: 0, z: 0 },
+      { x: 36, y: 4.5, z: 0 }, { x: 52, y: 5.5, z: 0 },
+    ],
+    pipes: [
+      { x: 15, y: 0, z: 0 }, { x: 35, y: 0, z: 0 }, { x: 55, y: 0, z: 0 }
+    ],
+    checkpoints: [
+      { x: 30, y: 0, z: 0, idx: 1 }, { x: 55, y: 0, z: 0, idx: 2 }
+    ],
+    clouds: [
+      {x: 5, y: 10, z: -5}, {x: 20, y: 12, z: -6},
+      {x: 35, y: 9, z: -4}, {x: 50, y: 11, z: -7},
+      {x: 65, y: 10, z: -5}
+    ],
+    flagX: 75, playerStart: { x: -5, y: 1, z: 0 }
+  },
+  // Level 2 - Sky level
+  {
+    name: "World 1-2",
+    skyColor: 0xff9944,
+    groundColor: 0x336699,
+    platforms: [
+      // Moving platforms level - small islands
+      { x: 0, y: 2, z: 0, w: 6, h: 1, d: 6, mat: 'grass' },
+      { x: 10, y: 5, z: 0, w: 4, h: 1, d: 4, mat: 'platform' },
+      { x: 18, y: 3, z: 0, w: 4, h: 1, d: 4, mat: 'platform' },
+      { x: 26, y: 6, z: 0, w: 5, h: 1, d: 4, mat: 'grass' },
+      { x: 34, y: 4, z: 0, w: 4, h: 1, d: 4, mat: 'brick' },
+      { x: 42, y: 7, z: 0, w: 6, h: 1, d: 5, mat: 'grass' },
+      { x: 52, y: 5, z: 0, w: 4, h: 1, d: 4, mat: 'platform' },
+      { x: 60, y: 3, z: 0, w: 4, h: 1, d: 4, mat: 'brick' },
+      { x: 68, y: 6, z: 0, w: 10, h: 1, d: 6, mat: 'grass' },
+    ],
+    questions: [
+      { x: 10, y: 7.5, z: 0, content: 'mushroom' },
+      { x: 26, y: 8.5, z: 0, content: 'coin' },
+      { x: 42, y: 9.5, z: 0, content: 'mushroom' },
+      { x: 60, y: 5.5, z: 0, content: 'coin' },
+    ],
+    coins: [
+      { x: 10, y: 7, z: 0 }, { x: 11, y: 7, z: 0 }, { x: 12, y: 7, z: 0 },
+      { x: 26, y: 8, z: 0 }, { x: 27, y: 8, z: 0 }, { x: 28, y: 8, z: 0 },
+      ...Array.from({length:5}, (_,i) => ({ x: 42+i, y: 9, z: 0 })),
+      { x: 68, y: 8, z: 0 }, { x: 70, y: 8, z: 0 }, { x: 72, y: 8, z: 0 },
+    ],
+    enemies: [
+      { x: 10, y: 5.5, z: 0 }, { x: 26, y: 6.5, z: 0 },
+      { x: 34, y: 4.5, z: 0 }, { x: 42, y: 7.5, z: 0 },
+      { x: 52, y: 5.5, z: 0 }, { x: 68, y: 6.5, z: 0 },
+    ],
+    pipes: [{ x: 4, y: 2.5, z: 0 }],
+    checkpoints: [{ x: 42, y: 7.5, z: 0, idx: 1 }],
+    clouds: [
+      {x: 5, y: 14, z: -5}, {x: 20, y: 16, z: -6},
+      {x: 40, y: 13, z: -4}, {x: 60, y: 15, z: -7},
+    ],
+    flagX: 74, playerStart: { x: -2, y: 3, z: 0 }
+  },
+  // Level 3 - Castle
+  {
+    name: "World 1-3 Castle",
+    skyColor: 0x221122,
+    groundColor: 0x444444,
+    platforms: [
+      { x: 0, y: -0.5, z: 0, w: 100, h: 1, d: 8, mat: 'castle' },
+      // Walls and obstacles
+      { x: 8, y: 3, z: 0, w: 1.5, h: 6, d: 8, mat: 'castle' },
+      { x: 16, y: 3, z: 0, w: 1.5, h: 7, d: 8, mat: 'castle' },
+      { x: 12, y: 5, z: 0, w: 6, h: 1, d: 3, mat: 'castle' },
+      { x: 24, y: 3, z: 0, w: 5, h: 1, d: 3, mat: 'castle' },
+      { x: 32, y: 5, z: 0, w: 5, h: 1, d: 3, mat: 'castle' },
+      { x: 40, y: 2, z: 0, w: 4, h: 1, d: 3, mat: 'castle' },
+      { x: 48, y: 4, z: 0, w: 4, h: 1, d: 3, mat: 'castle' },
+      { x: 56, y: 6, z: 0, w: 4, h: 1, d: 3, mat: 'castle' },
+      { x: 64, y: 3, z: 0, w: 4, h: 1, d: 3, mat: 'castle' },
+      { x: 72, y: 5, z: 0, w: 6, h: 1, d: 3, mat: 'castle' },
+    ],
+    questions: [
+      { x: 12, y: 7.5, z: 0, content: 'mushroom' },
+      { x: 32, y: 7.5, z: 0, content: 'coin' },
+      { x: 56, y: 8.5, z: 0, content: 'mushroom' },
+    ],
+    coins: [
+      ...Array.from({length:4}, (_,i) => ({ x: 4+i, y: 1.5, z: 0 })),
+      { x: 12, y: 7, z: 0 }, { x: 24, y: 4.5, z: 0 }, { x: 32, y: 6.5, z: 0 },
+      ...Array.from({length:3}, (_,i) => ({ x: 56+i, y: 7.5, z: 0 })),
+    ],
+    enemies: [
+      { x: 5, y: 0, z: 0 }, { x: 20, y: 0, z: 0 },
+      { x: 30, y: 0, z: 0 }, { x: 45, y: 0, z: 0 },
+      { x: 55, y: 0, z: 0 }, { x: 65, y: 0, z: 0 },
+      { x: 24, y: 3.5, z: 0 }, { x: 40, y: 2.5, z: 0 },
+      { x: 72, y: 5.5, z: 0 },
+    ],
+    pipes: [],
+    checkpoints: [{ x: 40, y: 0, z: 0, idx: 1 }],
+    clouds: [],
+    flagX: 80, playerStart: { x: -5, y: 1, z: 0 }
+  }
+];
+
+// ========== CLOUDS ARRAY ==========
+const clouds = [];
+
+// ========== LOAD LEVEL ==========
+function loadLevel(levelIndex) {
+  // Clear scene
+  while (platforms.length) { scene.remove(platforms.pop()); }
+  while (coins.length) { scene.remove(coins.pop()); }
+  while (enemies.length) { scene.remove(enemies.pop()); }
+  while (powerups.length) { scene.remove(powerups.pop()); }
+  while (checkpoints.length) { scene.remove(checkpoints.pop()); }
+  while (clouds.length) { scene.remove(clouds.pop()); }
+
+  const lvl = levelData[Math.min(levelIndex - 1, levelData.length - 1)];
+  if (!lvl) return;
+
+  scene.background = new THREE.Color(lvl.skyColor);
+  scene.fog = new THREE.Fog(lvl.skyColor, 30, 150);
+  MAT.grass.color.set(lvl.groundColor);
+
+  // Platforms
+  lvl.platforms.forEach(p => {
+    const mat = MAT[p.mat] || MAT.grass;
+    buildPlatform(p.x, p.y, p.z, p.w, p.h, p.d, mat);
+  });
+
+  // Question blocks
+  lvl.questions.forEach(q => buildQuestionBlock(q.x, q.y, q.z, q.content));
+
+  // Coins
+  lvl.coins.forEach(c => buildCoin(c.x, c.y, c.z));
+
+  // Enemies
+  lvl.enemies.forEach(e => buildGoomba(e.x, e.y, e.z));
+
+  // Pipes
+  lvl.pipes.forEach(p => buildPipe(p.x, p.y, p.z));
+
+  // Checkpoints
+  lvl.checkpoints.forEach(c => buildCheckpoint(c.x, c.y, c.z, c.idx));
+
+  // Clouds
+  lvl.clouds.forEach(c => {
+    const cloud = buildCloud(c.x, c.y, c.z);
+    clouds.push(cloud);
+  });
+
+  // Flag at end
+  buildFlag(lvl.flagX, 0, 0);
+
+  // Position Mario
+  const start = lvl.playerStart;
+  mario.position.set(start.x, start.y + 0.55, start.z);
+  physics.vx = physics.vy = physics.vz = 0;
+  physics.onGround = false;
+
+  document.getElementById('hud-level').textContent = lvl.name;
+}
+
+// ========== COLLISION DETECTION ==========
+function getPlayerAABB() {
+  return {
+    minX: mario.position.x - 0.45,
+    maxX: mario.position.x + 0.45,
+    minY: mario.position.y - 0.55,
+    maxY: mario.position.y + (gameData.isSuperMario ? 2.0 : 1.5),
+    minZ: mario.position.z - 0.35,
+    maxZ: mario.position.z + 0.35
+  };
+}
+
+function getBoxAABB(mesh) {
+  const p = mesh.position;
+  const d = mesh.userData;
+  const hw = (d.w || 1) / 2, hh = (d.h || 1) / 2, hd = (d.d || 1) / 2;
+  return {
+    minX: p.x - hw, maxX: p.x + hw,
+    minY: p.y - hh, maxY: p.y + hh,
+    minZ: p.z - hd, maxZ: p.z + hd
+  };
+}
+
+function aabbOverlap(a, b) {
+  return a.maxX > b.minX && a.minX < b.maxX &&
+         a.maxY > b.minY && a.minY < b.maxY &&
+         a.maxZ > b.minZ && a.minZ < b.maxZ;
+}
+
+// ========== PARTICLE SYSTEM ==========
+function spawnParticles(x, y, z, color, count = 8) {
+  for (let i = 0; i < count; i++) {
+    const geo = new THREE.BoxGeometry(0.15, 0.15, 0.15);
+    const mat = new THREE.MeshLambertMaterial({ color });
+    const p = new THREE.Mesh(geo, mat);
+    p.position.set(x, y, z);
+    const angle = (i / count) * Math.PI * 2;
+    p.userData = {
+      vx: Math.cos(angle) * 0.12,
+      vy: 0.2 + Math.random() * 0.15,
+      vz: Math.sin(angle) * 0.05,
+      life: 40
+    };
+    scene.add(p);
+    particles.push(p);
+  }
+}
+
+// ========== SCORE POPUPS ==========
+const scorePopups = [];
+function showScorePopup(x, y, z, text, color = '#ffff00') {
+  const div = document.createElement('div');
+  div.textContent = text;
+  div.style.cssText = `
+    position:fixed; color:${color}; font-family:'Press Start 2P',monospace;
+    font-size:16px; text-shadow:1px 1px 0 #000; pointer-events:none;
+    z-index:150; transition: all 1s; font-weight: bold;
+  `;
+  document.body.appendChild(div);
+  scorePopups.push({ div, x, y, z, life: 60, vy: 0.03 });
+}
+
+// ========== NOTIFICATION ==========
+function showNotification(msg, duration = 2500) {
+  const el = document.getElementById('notification');
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(el._timeout);
+  el._timeout = setTimeout(() => { el.style.opacity = '0'; }, duration);
+}
+
+function showSaveIndicator() {
+  const el = document.getElementById('save-indicator');
+  el.style.opacity = '1';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2000);
+}
+
+// ========== UPDATE HUD ==========
+function updateHUD() {
+  document.getElementById('hud-score').textContent = String(gameData.score).padStart(6, '0');
+  const h = '❤️'.repeat(gameData.lives) + '🖤'.repeat(Math.max(0, 3 - gameData.lives));
+  document.getElementById('hud-lives').textContent = h;
+  document.getElementById('hud-coins').textContent = `🪙 ${String(gameData.coins).padStart(3,'0')}`;
+  const elapsed = Math.floor((Date.now() - gameData.startTime) / 1000);
+  document.getElementById('hud-time').textContent = `⏱ ${elapsed}`;
+}
+
+// ========== MINIMAP ==========
+let minimapCtx;
+function initMinimap() {
+  const mc = document.getElementById('minimapCanvas');
+  minimapCtx = mc.getContext('2d');
+}
+function drawMinimap() {
+  if (!minimapCtx || !mario) return;
+  minimapCtx.clearRect(0, 0, 120, 80);
+  minimapCtx.fillStyle = '#001133';
+  minimapCtx.fillRect(0, 0, 120, 80);
+
+  const scale = 1.2;
+  const ox = 60 - mario.position.x * scale;
+
+  // Draw platforms
+  minimapCtx.fillStyle = '#4a8';
+  platforms.forEach(p => {
+    const px = p.position.x * scale + ox;
+    const py = 60 - p.position.y * scale;
+    const pw = (p.userData.w || 1) * scale;
+    const ph = (p.userData.h || 1) * scale;
+    minimapCtx.fillRect(px - pw/2, py - ph/2, pw, ph);
+  });
+
+  // Draw coins
+  minimapCtx.fillStyle = '#ffd700';
+  coins.forEach(c => {
+    if (!c.userData.collected) {
+      const px = c.position.x * scale + ox;
+      const py = 60 - c.position.y * scale;
+      minimapCtx.fillRect(px-1, py-1, 3, 3);
+    }
+  });
+
+  // Draw enemies
+  minimapCtx.fillStyle = '#f44';
+  enemies.forEach(e => {
+    if (e.userData.alive) {
+      const px = e.position.x * scale + ox;
+      const py = 60 - e.position.y * scale;
+      minimapCtx.fillRect(px-2, py-2, 5, 5);
+    }
+  });
+
+  // Draw Mario
+  minimapCtx.fillStyle = '#ff0';
+  const mx = 60;
+  const my = 60 - mario.position.y * scale;
+  minimapCtx.fillRect(mx - 3, my - 3, 7, 7);
+}
+
+// ========== GAME SCREENS ==========
+function showScreen(id) {
+  ['screen-login','screen-menu','screen-leaderboard','screen-pause',
+   'screen-gameover','screen-levelcomplete'].forEach(s => {
+    document.getElementById(s).classList.add('hidden');
+  });
+  document.getElementById(id).classList.remove('hidden');
+  document.getElementById('message-overlay').classList.remove('hidden');
+}
+
+function hideOverlay() {
+  document.getElementById('message-overlay').classList.add('hidden');
+}
+
+function showMenu() {
+  if (!player) { showScreen('screen-login'); return; }
+  showScreen('screen-menu');
+  document.getElementById('menu-welcome').textContent = `Welcome, ${player.username}!`;
+
+  const statsEl = document.getElementById('menu-stats');
+  statsEl.innerHTML = `
+    <div class="stat-item"><span>HIGH SCORE</span><strong>${player.highScore}</strong></div>
+    <div class="stat-item"><span>TOTAL COINS</span><strong>🪙 ${player.totalCoins}</strong></div>
+    <div class="stat-item"><span>GAMES PLAYED</span><strong>${player.gamesPlayed}</strong></div>
+    <div class="stat-item"><span>LEVELS DONE</span><strong>${player.levelsCompleted}</strong></div>
+  `;
+  statsEl.classList.remove('hidden');
+
+  const btnContinue = document.getElementById('btn-continue');
+  if (player.hasSavedGame) {
+    btnContinue.style.display = 'inline-block';
+  } else {
+    btnContinue.style.display = 'none';
+  }
+}
+
+async function showLeaderboard() {
+  try {
+    const res = await fetch('/api/leaderboard');
+    const data = await res.json();
+    const el = document.getElementById('leaderboard-content');
+    if (data.length === 0) {
+      el.innerHTML = '<p style="color:#aaa;font-size:10px">No scores yet. Be the first!</p>';
+    } else {
+      const medals = ['🥇','🥈','🥉'];
+      let html = '<table class="leaderboard-table"><tr><th>RANK</th><th>PLAYER</th><th>SCORE</th><th>COINS</th></tr>';
+      data.forEach((e, i) => {
+        html += `<tr><td>${medals[i] || '#'+e.rank}</td><td>${e.username}</td><td>${e.highScore}</td><td>🪙${e.totalCoins}</td></tr>`;
+      });
+      html += '</table>';
+      el.innerHTML = html;
+    }
+    showScreen('screen-leaderboard');
+  } catch(err) {
+    showNotification('Could not load leaderboard');
+  }
+}
+
+// ========== AUTH ==========
+async function handleLogin() {
+  const input = document.getElementById('username-input');
+  const username = input.value.trim();
+  if (!username || username.length < 2) {
+    showNotification('Name must be at least 2 characters!');
+    return;
+  }
+  try {
+    const res = await fetch('/api/player/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username })
+    });
+    const data = await res.json();
+    if (data.error) { showNotification(data.error); return; }
+    player = data;
+    showNotification(`Welcome, ${player.username}! 🍄`);
+    showMenu();
+  } catch(err) {
+    showNotification('Server error! Make sure Spring Boot is running.');
+  }
+}
+
+function logout() {
+  player = null;
+  gameState = State.LOGIN;
+  showScreen('screen-login');
+}
+
+// ========== GAME CONTROLS ==========
+function startNewGame() {
+  gameData = {
+    score: 0, coins: 0, lives: 3, level: 1,
+    enemiesDefeated: 0, startTime: Date.now(), isSuperMario: false,
+    checkpoint: 0
+  };
+  beginGame();
+}
+
+async function continueGame() {
+  if (!player) return;
+  try {
+    const res = await fetch(`/api/game/load/${player.id}`);
+    const data = await res.json();
+    if (!data.found) { showNotification('No saved game found!'); return; }
+
+    gameData = {
+      score: data.score, coins: data.coins, lives: data.lives,
+      level: data.currentLevel, enemiesDefeated: 0,
+      startTime: Date.now(), isSuperMario: data.isSuperMario,
+      checkpoint: data.checkpointIndex
+    };
+    beginGame(data.posX, data.posY, data.posZ);
+    showNotification('Game loaded! ✅');
+  } catch(err) {
+    showNotification('Could not load game!');
+  }
+}
+
+function beginGame(px, py, pz) {
+  hideOverlay();
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('controls-hint').classList.remove('hidden');
+  document.getElementById('minimap').classList.remove('hidden');
+  gameState = State.PLAYING;
+  loadLevel(gameData.level);
+
+  if (px !== undefined) {
+    mario.position.set(px, py, pz);
+  }
+  updateHUD();
+}
+
+function pauseGame() {
+  if (gameState !== State.PLAYING) return;
+  gameState = State.PAUSED;
+  showScreen('screen-pause');
+}
+
+function resumeGame() {
+  gameState = State.PLAYING;
+  hideOverlay();
+}
+
+function quitToMenu() {
+  gameState = State.MENU;
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('controls-hint').classList.add('hidden');
+  document.getElementById('minimap').classList.add('hidden');
+  showMenu();
+}
+
+async function saveGame() {
+  if (!player || !mario) return;
+  try {
+    const res = await fetch('/api/game/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: player.id,
+        currentLevel: gameData.level,
+        lives: gameData.lives,
+        score: gameData.score,
+        coins: gameData.coins,
+        posX: mario.position.x,
+        posY: mario.position.y,
+        posZ: mario.position.z,
+        isSuperMario: gameData.isSuperMario,
+        checkpointIndex: gameData.checkpoint
+      })
+    });
+    const data = await res.json();
+    if (data.success) {
+      player.hasSavedGame = true;
+      showSaveIndicator();
+      showNotification('💾 Game Saved!');
+    }
+  } catch(err) {
+    showNotification('Could not save game!');
+  }
+  if (gameState === State.PAUSED) resumeGame();
+}
+
+async function submitScore(completed) {
+  if (!player) return;
+  const elapsed = Math.floor((Date.now() - gameData.startTime) / 1000);
+  try {
+    await fetch('/api/score/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        playerId: player.id,
+        score: gameData.score,
+        coins: gameData.coins,
+        enemiesDefeated: gameData.enemiesDefeated,
+        level: gameData.level,
+        levelCompleted: completed,
+        timeTaken: elapsed
+      })
+    });
+    // Refresh player stats
+    const res = await fetch(`/api/player/${player.id}`);
+    const updated = await res.json();
+    Object.assign(player, updated);
+  } catch(err) {
+    console.warn('Score submit error:', err);
+  }
+}
+
+function gameOver() {
+  gameState = State.GAMEOVER;
+  submitScore(false);
+  document.getElementById('gameover-stats').innerHTML =
+    `Score: ${gameData.score} | Coins: 🪙${gameData.coins}<br>Level: ${gameData.level}`;
+  showScreen('screen-gameover');
+  showNotification('Game Over! 💀');
+}
+
+function levelComplete() {
+  gameState = State.LEVELCOMPLETE;
+  const bonus = Math.max(0, 1000 - Math.floor((Date.now() - gameData.startTime) / 1000) * 5);
+  gameData.score += bonus;
+  submitScore(true);
+
+  document.getElementById('levelcomplete-stats').innerHTML =
+    `Score: ${gameData.score} | Bonus: +${bonus}<br>Coins: 🪙${gameData.coins} | Enemies: ${gameData.enemiesDefeated}`;
+  showScreen('screen-levelcomplete');
+}
+
+function nextLevel() {
+  if (gameData.level >= levelData.length) {
+    showNotification('🎉 You completed all levels! Amazing!', 5000);
+    gameData.level = 1;
+  } else {
+    gameData.level++;
+  }
+  gameData.checkpoint = 0;
+  gameData.startTime = Date.now();
+  beginGame();
+}
+
+// ========== MARIO DEATH ==========
+function marioDie() {
+  if (gameData.lives <= 0) return;
+  gameData.lives--;
+  spawnParticles(mario.position.x, mario.position.y, mario.position.z, 0xff3300, 12);
+  showNotification('💀 You died!');
+
+  if (gameData.lives <= 0) {
+    setTimeout(gameOver, 1500);
+    return;
+  }
+
+  // Respawn at checkpoint or start
+  const lvl = levelData[Math.min(gameData.level - 1, levelData.length - 1)];
+  let respawnX = lvl.playerStart.x, respawnY = lvl.playerStart.y, respawnZ = 0;
+
+  if (gameData.checkpoint > 0) {
+    const cp = checkpoints.find(c => c.userData.index === gameData.checkpoint);
+    if (cp) {
+      respawnX = cp.position.x;
+      respawnY = cp.position.y;
+      respawnZ = cp.position.z;
+    }
+  }
+
+  setTimeout(() => {
+    mario.position.set(respawnX, respawnY + 0.55, respawnZ);
+    physics.vx = physics.vy = physics.vz = 0;
+    physics.onGround = false;
+    gameData.isSuperMario = false;
+    updateHUD();
+  }, 600);
+}
+
+// ========== MAIN UPDATE ==========
+let walkTimer = 0;
+let lastSaveTime = 0;
+
+function update(delta) {
+  if (gameState !== State.PLAYING || !mario) return;
+
+  // ---- INPUT ----
+  const isSprinting = keys['ShiftLeft'] || keys['ShiftRight'];
+  const spd = isSprinting ? physics.sprintSpeed : physics.speed;
+  const forward = new THREE.Vector3(
+    -Math.sin(cameraAngleH), 0, -Math.cos(cameraAngleH)
+  );
+  const right = new THREE.Vector3(
+    Math.cos(cameraAngleH), 0, -Math.sin(cameraAngleH)
+  );
+
+  let moveX = 0, moveZ = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) { moveX += forward.x; moveZ += forward.z; }
+  if (keys['KeyS'] || keys['ArrowDown']) { moveX -= forward.x; moveZ -= forward.z; }
+  if (keys['KeyA'] || keys['ArrowLeft']) { moveX -= right.x; moveZ -= right.z; }
+  if (keys['KeyD'] || keys['ArrowRight']) { moveX += right.x; moveZ += right.z; }
+
+  if (moveX !== 0 || moveZ !== 0) {
+    const len = Math.sqrt(moveX*moveX + moveZ*moveZ);
+    physics.vx = (moveX / len) * spd;
+    physics.vz = (moveZ / len) * spd;
+    mario.rotation.y = Math.atan2(moveX, moveZ);
+    walkTimer += delta * (isSprinting ? 14 : 10);
+    marioBody.rotation.x = Math.sin(walkTimer) * 0.2;
+  } else {
+    physics.vx *= 0.8;
+    physics.vz *= 0.8;
+    walkTimer *= 0.9;
+    marioBody.rotation.x = 0;
+  }
+
+  // ---- JUMP ----
+  if (physics.jumpBuffer > 0) physics.jumpBuffer--;
+  if (physics.coyoteTime > 0) physics.coyoteTime--;
+
+  if (physics.jumpBuffer > 0 && (physics.onGround || physics.coyoteTime > 0)) {
+    physics.vy = physics.jumpForce * (gameData.isSuperMario ? 1.1 : 1.0);
+    physics.onGround = false;
+    physics.coyoteTime = 0;
+    physics.jumpBuffer = 0;
+    showNotification('', 0);
+  }
+
+  // Variable jump height
+  if (!keys['Space'] && !keys['ArrowUp'] && !keys['KeyW'] && physics.vy > 0.05) {
+    physics.vy *= 0.92;
+  }
+
+  // ---- GRAVITY ----
+  physics.vy += physics.gravity;
+  physics.vy = Math.max(physics.vy, physics.maxFallSpeed);
+
+  // ---- MOVE ----
+  const prevY = mario.position.y;
+  mario.position.x += physics.vx;
+  mario.position.z += physics.vz;
+  mario.position.y += physics.vy;
+
+  // ---- PLATFORM COLLISION ----
+  physics.onGround = false;
+  const pAABB = getPlayerAABB();
+
+  for (const plat of platforms) {
+    if (!plat.userData || plat.userData.type === 'flag-goal') continue;
+    const bAABB = getBoxAABB(plat);
+    if (!aabbOverlap(pAABB, bAABB)) continue;
+
+    const overlapX = Math.min(pAABB.maxX, bAABB.maxX) - Math.max(pAABB.minX, bAABB.minX);
+    const overlapY = Math.min(pAABB.maxY, bAABB.maxY) - Math.max(pAABB.minY, bAABB.minY);
+    const overlapZ = Math.min(pAABB.maxZ, bAABB.maxZ) - Math.max(pAABB.minZ, bAABB.minZ);
+
+    if (plat.userData.type === 'question' && !plat.userData.used) {
+      // Hit from below
+      if (physics.vy > 0 && overlapY < overlapX && overlapY < overlapZ &&
+          prevY + 1.5 < bAABB.minY) {
+        plat.userData.used = true;
+        plat.material = MAT.questionUsed;
+        physics.vy = -0.1;
+        // Spawn content
+        const cx = plat.position.x, cy = plat.position.y + 1.2, cz = plat.position.z;
+        if (plat.userData.content === 'coin') {
+          gameData.score += 200;
+          gameData.coins++;
+          showScorePopup(cx, cy, cz, '+200');
+          spawnParticles(cx, cy, cz, 0xffd700, 6);
+        } else if (plat.userData.content === 'mushroom') {
+          buildMushroom(cx, cy, cz);
+        }
+        updateHUD();
+        continue;
+      }
+    }
+
+    const minOverlap = Math.min(overlapX, overlapY, overlapZ);
+    if (minOverlap === overlapY) {
+      if (mario.position.y > plat.position.y) {
+        mario.position.y = bAABB.maxY + 0.55;
+        physics.vy = 0;
+        physics.onGround = true;
+        physics.coyoteTime = 8;
+      } else {
+        mario.position.y = bAABB.minY - (gameData.isSuperMario ? 2.0 : 1.5);
+        physics.vy = Math.min(physics.vy, 0);
+      }
+    } else if (minOverlap === overlapX) {
+      if (mario.position.x > plat.position.x) mario.position.x = bAABB.maxX + 0.45;
+      else mario.position.x = bAABB.minX - 0.45;
+      physics.vx = 0;
+    } else {
+      if (mario.position.z > plat.position.z) mario.position.z = bAABB.maxZ + 0.35;
+      else mario.position.z = bAABB.minZ - 0.35;
+      physics.vz = 0;
+    }
+  }
+
+  // ---- FALL DEATH ----
+  if (mario.position.y < -12) {
+    marioDie();
+    return;
+  }
+
+  // ---- COIN COLLECTION ----
+  for (const coin of coins) {
+    if (coin.userData.collected) continue;
+    const d = mario.position.distanceTo(coin.position);
+    if (d < 0.9) {
+      coin.userData.collected = true;
+      coin.visible = false;
+      gameData.coins++;
+      gameData.score += 100;
+      spawnParticles(coin.position.x, coin.position.y, coin.position.z, 0xffd700, 5);
+      showScorePopup(coin.position.x, coin.position.y + 1, coin.position.z, '+100');
+      updateHUD();
+      if (gameData.coins % 100 === 0) {
+        gameData.lives++;
+        showNotification('🎉 Extra Life!');
+        updateHUD();
+      }
+    }
+  }
+
+  // ---- POWERUP COLLECTION ----
+  for (const pu of powerups) {
+    if (pu.userData.collected) continue;
+    const d = mario.position.distanceTo(pu.position);
+    if (d < 1.2) {
+      pu.userData.collected = true;
+      pu.visible = false;
+      if (pu.userData.type === 'mushroom') {
+        gameData.isSuperMario = true;
+        gameData.score += 1000;
+        showNotification('🍄 Super Mario!');
+        showScorePopup(pu.position.x, pu.position.y + 1, pu.position.z, '+1000', '#ff44ff');
+        updateHUD();
+      }
+    }
+    // Mushroom auto-moves
+    pu.position.x += 0.04;
+  }
+
+  // ---- ENEMY UPDATE & COLLISION ----
+  for (const enemy of enemies) {
+    if (!enemy.userData.alive) continue;
+
+    // Patrol movement
+    enemy.userData.patrolTimer++;
+    enemy.position.x += enemy.userData.vx;
+
+    if (Math.abs(enemy.position.x - enemy.userData.startX) > enemy.userData.rangeX) {
+      enemy.userData.vx *= -1;
+    }
+
+    // Gravity for enemy
+    enemy.position.y -= 0.012;
+    if (enemy.position.y < -10) { enemy.userData.alive = false; enemy.visible = false; continue; }
+
+    // Ground check for enemy
+    for (const plat of platforms) {
+      if (!plat.userData || plat.userData.type === 'question') continue;
+      const bAABB = getBoxAABB(plat);
+      if (enemy.position.x > bAABB.minX - 0.6 && enemy.position.x < bAABB.maxX + 0.6 &&
+          enemy.position.z > bAABB.minZ - 0.8 && enemy.position.z < bAABB.maxZ + 0.8 &&
+          enemy.position.y - 0.5 < bAABB.maxY && enemy.position.y - 0.3 > bAABB.minY) {
+        enemy.position.y = bAABB.maxY + 0.5;
+      }
+    }
+
+    // Bounce rotation
+    enemy.rotation.y += 0.03;
+
+    // Check player vs enemy collision
+    const dx = Math.abs(mario.position.x - enemy.position.x);
+    const dy = mario.position.y - enemy.position.y;
+    const dz = Math.abs(mario.position.z - enemy.position.z);
+
+    if (dx < 1.0 && dz < 1.0) {
+      if (dy > 0.5 && physics.vy < 0) {
+        // Stomp!
+        enemy.userData.alive = false;
+        enemy.visible = false;
+        physics.vy = 0.22;
+        gameData.score += 200;
+        gameData.enemiesDefeated++;
+        spawnParticles(enemy.position.x, enemy.position.y, enemy.position.z, 0x8b4513, 8);
+        showScorePopup(enemy.position.x, enemy.position.y + 1, enemy.position.z, '200!', '#ff8800');
+        showNotification('👟 Stomped!');
+        updateHUD();
+      } else if (Math.abs(dy) < 1.2) {
+        // Hurt!
+        if (gameData.isSuperMario) {
+          gameData.isSuperMario = false;
+          enemy.userData.alive = false;
+          enemy.visible = false;
+          physics.vy = 0.18;
+          showNotification('Ouch! Back to small Mario!');
+        } else {
+          marioDie();
+        }
+      }
+    }
+  }
+
+  // ---- CHECKPOINT ACTIVATION ----
+  for (const cp of checkpoints) {
+    if (cp.userData.activated) continue;
+    const d = mario.position.distanceTo(cp.position);
+    if (d < 2) {
+      cp.userData.activated = true;
+      cp.material = MAT.checkpointUsed;
+      gameData.checkpoint = cp.userData.index;
+      gameData.score += 500;
+      showNotification('🚩 Checkpoint!');
+      showScorePopup(cp.position.x, cp.position.y + 2, cp.position.z, '+500', '#00ff88');
+      updateHUD();
+    }
+  }
+
+  // ---- FLAG / LEVEL END ----
+  const lvl = levelData[Math.min(gameData.level - 1, levelData.length - 1)];
+  if (mario.position.x > lvl.flagX - 1) {
+    levelComplete();
+    return;
+  }
+
+  // ---- PARTICLES ----
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.userData.vx *= 0.95;
+    p.userData.vy += -0.01;
+    p.userData.vz *= 0.95;
+    p.position.x += p.userData.vx;
+    p.position.y += p.userData.vy;
+    p.position.z += p.userData.vz;
+    p.userData.life--;
+    if (p.userData.life <= 0) {
+      scene.remove(p);
+      particles.splice(i, 1);
+    }
+  }
+
+  // ---- SCORE POPUPS ----
+  for (let i = scorePopups.length - 1; i >= 0; i--) {
+    const sp = scorePopups[i];
+    sp.y += sp.vy;
+    sp.life--;
+    const vec = new THREE.Vector3(sp.x, sp.y, sp.z);
+    vec.project(camera);
+    const px = (vec.x * 0.5 + 0.5) * window.innerWidth;
+    const py = (-vec.y * 0.5 + 0.5) * window.innerHeight;
+    sp.div.style.left = px + 'px';
+    sp.div.style.top = py + 'px';
+    sp.div.style.opacity = Math.max(0, sp.life / 60);
+    if (sp.life <= 0) {
+      sp.div.remove();
+      scorePopups.splice(i, 1);
+    }
+  }
+
+  // ---- COIN ANIMATION ----
+  const t = Date.now() * 0.003;
+  for (const coin of coins) {
+    if (!coin.userData.collected) {
+      coin.position.y += Math.sin(t + coin.userData.bobOffset) * 0.008;
+      coin.rotation.y += 0.05;
+    }
+  }
+
+  // ---- MUSHROOM FLOAT ----
+  for (const pu of powerups) {
+    if (!pu.userData.collected) {
+      pu.position.y += Math.sin(t * 2) * 0.003;
+    }
+  }
+
+  // ---- CLOUDS DRIFT ----
+  for (const cloud of clouds) {
+    cloud.position.x += cloud.userData.driftSpeed;
+    if (cloud.position.x > cloud.userData.startX + 15) {
+      cloud.position.x = cloud.userData.startX - 10;
+    }
+  }
+
+  // ---- CAMERA FOLLOW ----
+  const camTarget = new THREE.Vector3(
+    mario.position.x + Math.sin(cameraAngleH) * cameraDist,
+    mario.position.y + cameraDist * Math.sin(cameraAngleV) + 2,
+    mario.position.z + Math.cos(cameraAngleH) * cameraDist
+  );
+  camera.position.lerp(camTarget, 0.12);
+  camera.lookAt(mario.position.x, mario.position.y + 1.2, mario.position.z);
+
+  // ---- HUD & MINIMAP ----
+  updateHUD();
+  drawMinimap();
+
+  // ---- AUTO-SAVE every 60s ----
+  if (Date.now() - lastSaveTime > 60000 && player) {
+    lastSaveTime = Date.now();
+    saveGame();
+  }
+}
+
+// ========== RENDER LOOP ==========
+let lastTime = 0;
+function animate(time) {
+  requestAnimationFrame(animate);
+  const delta = Math.min((time - lastTime) / 16.67, 3);
+  lastTime = time;
+
+  update(delta);
+  renderer.render(scene, camera);
+}
+
+// ========== INIT ==========
+function init() {
+  // Build Mario
+  mario = buildMario();
+  mario.position.set(-999, -999, -999); // hide until game starts
+  scene.add(mario);
+
+  // Ground plane (always visible background)
+  const groundGeo = new THREE.PlaneGeometry(500, 500);
+  const groundMesh = new THREE.Mesh(groundGeo, new THREE.MeshLambertMaterial({ color: 0x4a7a1e }));
+  groundMesh.rotation.x = -Math.PI / 2;
+  groundMesh.position.y = -2;
+  groundMesh.receiveShadow = true;
+  scene.add(groundMesh);
+
+  initMinimap();
+
+  showScreen('screen-login');
+
+  // Enter key for login
+  document.getElementById('username-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') handleLogin();
+  });
+
+  animate(0);
+}
+
+init();
+</script>
+</body>
+</html>
